@@ -1,0 +1,4 @@
+name,email,stage,deal_value,notes
+Ada Example,ada@example.com,qualified_lead,2500,Asked about a sales system in November but never booked a call
+Ben Example,ben@example.com,past_customer,4000,Finished the program in July; open to a follow-on
+Chi Example,chi@example.com,active_customer,1500,Workshop sign-up; wants help with outreach
