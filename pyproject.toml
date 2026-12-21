@@ -16,7 +16,7 @@ dependencies = [
     "pydantic-settings>=2.2",
     "python-dotenv>=1.0",
     "python-multipart>=0.0.9",
-    "pydantic-ai-slim[anthropic]>=2.83",
+    "pydantic-ai-slim[anthropic,openrouter]>=2.83",
     "google-api-python-client>=2.150",
     "google-auth>=2.35",
 ]

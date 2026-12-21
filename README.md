@@ -49,7 +49,23 @@ cp .env.example .env
 cd dashboard && npm install && npm run build && cd ..
 ```
 
-In `.env`, set `ANTHROPIC_API_KEY` and a `DASHBOARD_PASSWORD`.
+In `.env`, set `OPENROUTER_API_KEY` (free at https://openrouter.ai/keys) and a
+`DASHBOARD_PASSWORD`.
+
+### Free models
+
+By default both AI steps use `z-ai/glm-5.3:free` on OpenRouter. Free means limits:
+
+- **20 requests a minute, 50 a day.** After buying $10 of OpenRouter credits once, 1,000 a day.
+  A follow-up takes about 1 request; sorting and answering a reply takes 2 to 7.
+- **Privacy.** Free providers may store prompts or train on them, and prompts here hold your
+  contacts' names, notes and emails. Check the provider's policy, or your
+  [privacy settings](https://openrouter.ai/settings/privacy), before using real contacts.
+- When the limit is hit, follow-ups wait an hour and try again. A reply that cannot be sorted
+  after three tries goes to the owner, so nothing is lost.
+
+To switch models, change `CLASSIFIER_MODEL` and `WRITER_MODEL`. Any model with tool calling works;
+for Claude, set `ANTHROPIC_API_KEY` and use the lines commented out in `.env.example`.
 
 ## Run the demo
 
@@ -108,7 +124,7 @@ page covers the rest. Run only one worker per inbox.
 ```bash
 uv run pytest                    # no network, no API key
 uv run ruff check .
-uv run python -m evals.run_evals # 21 golden replies, real model calls
+uv run python -m evals.run_evals # 21 golden replies, about 80 model requests
 ```
 
 Set `TEST_DATABASE_URL` to an **empty, throwaway** Postgres to run the tests against the real

@@ -5,7 +5,7 @@ import re
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
-from .config import get_settings
+from .config import get_settings, model_settings
 from .models import ReplyLabel
 
 UNSUBSCRIBE_WORDS = ("unsubscribe", "stop emailing", "stop contacting", "remove me")
@@ -54,4 +54,5 @@ def quick_rules(reply_text: str) -> ReplyLabel | None:
 
 def classify_reply(conversation: str) -> Classification:
     prompt = f"<conversation>\n{conversation}\n</conversation>\n\nLabel the latest contact message."
-    return classifier.run_sync(prompt, model=get_settings().classifier_model).output
+    model = get_settings().classifier_model
+    return classifier.run_sync(prompt, model=model, model_settings=model_settings(model)).output

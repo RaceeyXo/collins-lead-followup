@@ -8,7 +8,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry
 
-from .config import get_settings
+from .config import get_settings, model_settings
 from .mailbox import strip_quoted
 from .models import Contact, Message
 
@@ -100,7 +100,9 @@ def write_followup(
     contact: Contact, history: list[Message], profile: dict, step: int, total: int
 ) -> Draft:
     """Call the model and return a draft follow-up."""
+    model = get_settings().writer_model
+    prompt = build_prompt(contact, history, profile, step, total)
     draft = followup_writer.run_sync(
-        build_prompt(contact, history, profile, step, total), model=get_settings().writer_model
+        prompt, model=model, model_settings=model_settings(model)
     ).output
     return Draft(subject=draft.subject.strip(), body=f"{draft.body.strip()}\n\n{OPT_OUT_LINE}")

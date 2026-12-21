@@ -43,3 +43,12 @@ def test_migration_matches_the_models():
         columns = set(re.findall(r"^  ([a-z_]+) (?!\()", block, re.MULTILINE)) - {"check"}
         assert columns == {column.name for column in table.columns}
         assert f"alter table {table.name} enable row level security" in sql
+
+
+def test_openrouter_models_route_only_to_endpoints_with_tool_calls():
+    from collins_followup.config import model_settings
+
+    assert model_settings("openrouter:z-ai/glm-5.3:free") == {
+        "openrouter_provider": {"require_parameters": True}
+    }
+    assert model_settings("anthropic:claude-sonnet-5-5") == {}

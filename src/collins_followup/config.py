@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 
-# Load .env into the environment, so Pydantic AI also finds ANTHROPIC_API_KEY.
+# Load .env into the environment, so Pydantic AI finds OPENROUTER_API_KEY or ANTHROPIC_API_KEY.
 load_dotenv(Path.cwd() / ".env")
 
 EXAMPLE_PROFILE = "data/business_profile.example.json"
@@ -20,8 +20,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./collins.db"
 
     # Models. Swapping one is a change in .env, not in code.
-    classifier_model: str = "anthropic:claude-haiku-5-5"
-    writer_model: str = "anthropic:claude-sonnet-5-5"
+    classifier_model: str = "openrouter:z-ai/glm-5.3:free"
+    writer_model: str = "openrouter:z-ai/glm-5.3:free"
 
     # Gmail, only needed when demo_mode is off.
     google_client_id: str = ""
@@ -55,6 +55,14 @@ class Settings(BaseSettings):
         if Path(self.business_profile_path) == Path(EXAMPLE_PROFILE):
             problems.append("BUSINESS_PROFILE_PATH still points at the example profile")
         return problems
+
+
+def model_settings(model: str) -> dict:
+    """Request settings that depend on where the model runs."""
+    if model.startswith("openrouter:"):
+        # Only route to endpoints that support tool calls, which every agent here needs.
+        return {"openrouter_provider": {"require_parameters": True}}
+    return {}
 
 
 @lru_cache

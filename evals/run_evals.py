@@ -1,6 +1,8 @@
 """Run every golden reply through decide() and report label and action.
 
-Run with: python -m evals.run_evals   (real model calls, so it costs a little)
+Run with: python -m evals.run_evals
+
+Real model calls: about 80 requests, more than the 50 a day of a free OpenRouter account.
 """
 
 from dataclasses import dataclass
@@ -63,5 +65,5 @@ dataset = Dataset(
 
 if __name__ == "__main__":
     eval_store()
-    report = dataset.evaluate_sync(run_pipeline, max_concurrency=4)
+    report = dataset.evaluate_sync(run_pipeline, max_concurrency=2)
     report.print(include_input=False, include_output=True, include_durations=False)

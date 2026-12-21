@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, RunContext
 
 from .ai_writer import check_text, format_profile
-from .config import get_settings
+from .config import get_settings, model_settings
 from .crm import CRMStore
 
 logger = logging.getLogger(__name__)
@@ -80,4 +80,7 @@ def write_reply(store: CRMStore, contact_name: str, conversation: str, profile: 
         f"<business>\n{format_profile(profile)}\n</business>\n\n"
         f"Contact: {contact_name}\n\n<conversation>\n{conversation}\n</conversation>"
     )
-    return reply_agent.run_sync(prompt, deps=store, model=get_settings().writer_model).output
+    model = get_settings().writer_model
+    return reply_agent.run_sync(
+        prompt, deps=store, model=model, model_settings=model_settings(model)
+    ).output
