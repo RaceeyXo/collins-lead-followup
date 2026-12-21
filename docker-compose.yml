@@ -1,0 +1,21 @@
+# Both services share one database, so DATABASE_URL must be Postgres (Supabase) here.
+x-app: &app
+  build: .
+  image: collins-followup
+  env_file: .env
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *app
+    ports:
+      # Only reachable from the server itself. Docker bypasses ufw, so keep the 127.0.0.1.
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "collins_followup.worker"]

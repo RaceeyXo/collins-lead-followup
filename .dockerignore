@@ -1,0 +1,12 @@
+.env
+.venv
+.git
+*.db
+credentials.json
+supabase
+evals
+playground
+scripts
+tests
+dashboard/node_modules
+dashboard/dist

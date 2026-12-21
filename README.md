@@ -6,101 +6,149 @@ Collins's business (exact business name still to confirm), and later as a produc
 for online coaches and course creators.
 
 **The story it tells:** a lead or past customer goes quiet. The system drafts a
-personal follow-up from their history, nudges them on a set cadence until they
-answer, and the moment they reply, the AI sorts them as hot, warm or cold and the
-owner gets an alert. Every contact has a CRM page with who they are and
-everything said so far.
+personal follow-up from their history and nudges them on a set cadence until they
+answer. The moment they reply, the AI sorts them as hot, warm or cold, and the
+owner gets an alert when it is their turn.
 
-## Status
+The architecture follows Datalumina's
+[customer support automation](https://learn.datalumina.com/docs/customer-support-automation)
+guide, adapted from answering support tickets to following up with leads.
 
-Starter skeleton. The app runs, imports a CSV of contacts and lists them. The AI
-writer, email sending, reply sorting and scheduler are stubs marked `TODO`.
+## How it works
+
+```
+worker, every 60 s
+  1. Read replies    guards -> save, stop the cadence -> classify -> Python decides
+                       hot, or needs a person   alert the owner, label needs-human
+                       warm                     answer from the knowledge base
+                       cold                     close, send nothing
+                       unsubscribe              never email again
+  2. Send follow-ups due contacts -> claim -> write -> send in the same thread
+```
+
+The models propose, code decides. These rules are in Python and covered by tests:
+
+- A reply stops the cadence before any AI runs, so an outage cannot cause a nudge to
+  someone who already answered.
+- Every nudge and every reply is claimed in the database first. If sending fails halfway,
+  it goes to the owner instead of being sent again.
+- An opt-out is final. Importing the contact again does not undo it.
+- The AI never promises prices, dates or results. If the knowledge base has no answer,
+  the owner gets the reply.
+- After three failed attempts, a reply is handed to the owner, not dropped.
 
 ## Setup
 
-Needs Python 3.11 or newer.
+Needs Python 3.11 or newer, [uv](https://docs.astral.sh/uv/) and Node 22.
 
 ```bash
 git clone https://github.com/RaceeyXo/collins-lead-followup.git
 cd collins-lead-followup
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env             # then fill in your keys
+uv sync --extra dev
+cp .env.example .env
+cd dashboard && npm install && npm run build && cd ..
 ```
 
-## Run
+In `.env`, set `ANTHROPIC_API_KEY` and a `DASHBOARD_PASSWORD`.
+
+## Run the demo
 
 ```bash
-uvicorn collins_followup.main:app --reload
+uv run uvicorn collins_followup.main:app
 ```
 
-Then open http://localhost:8000/docs to try the endpoints. To load the sample
-contacts:
+Open http://localhost:8000 and log in. The sample contacts are already there.
+
+1. Press **Next week**. The AI writes the follow-ups that fall due.
+2. Open a contact, type an answer under **Reply as**, and send it. Try "Can we talk this
+   week?", "Who is this for?" and "No thanks".
+3. Watch the status change, and see the reason under **Activity**.
+
+Demo mode sends no email. To start over, stop the app and delete `collins.db`.
+
+## Go live with Gmail
+
+1. **Database.** Create a Supabase project, then run `supabase link` and `supabase db push`.
+   Set `DATABASE_URL` to the session pooler URL. Use a separate database from the demo.
+2. **Gmail.** Follow the guide's
+   [Gmail API access](https://learn.datalumina.com/docs/customer-support-automation/google-cloud)
+   page, save the client as `credentials.json`, then run
+   `uv run python scripts/get_refresh_token.py` and copy the values into `.env`.
+   Check it with `uv run python scripts/gmail_check.py`, which sends nothing.
+   While the Google app is in testing mode, the token expires every 7 days.
+3. **Business facts.** Copy `data/business_profile.example.json` to a new file in `data/`, fill it
+   in, and point `BUSINESS_PROFILE_PATH` at it. Extend `knowledge_base/` (see below) and load it
+   with `uv run python -m collins_followup.knowledge`.
+4. Set `OWNER_ALERT_EMAIL` and `DEMO_MODE=false`, then start the app and the worker:
 
 ```bash
-curl -F "file=@data/sample_contacts.csv" http://localhost:8000/contacts/import
-curl http://localhost:8000/contacts
+uv run uvicorn collins_followup.main:app
+uv run python -m collins_followup.worker
 ```
+
+The worker refuses to start while something is missing. New contacts get their first email two
+days after import, so there is time to pause anyone first.
+
+### Knowledge base
+
+`knowledge_base/` holds only what the business profile already said. The AI hands every other
+question to the owner, so each fact added here is a question it can answer: how the program works,
+how long it takes, what is included, tools it works with, common objections. Later, edit it in the
+dashboard. Loading the files again overwrites those edits.
+
+### Deploy
+
+`docker compose up -d --build` runs the app and the worker from one image. The app listens on
+`127.0.0.1:8080` only; open it through a tunnel with `ssh -L 8080:localhost:8080 <server>`. The
+guide's [server setup](https://learn.datalumina.com/docs/customer-support-automation/server-setup)
+page covers the rest. Run only one worker per inbox.
 
 ## Test
 
 ```bash
-pytest
-ruff check .
+uv run pytest                    # no network, no API key
+uv run ruff check .
+uv run python -m evals.run_evals # 21 golden replies, real model calls
 ```
 
-## Environment variables
+Set `TEST_DATABASE_URL` to an **empty, throwaway** Postgres to run the tests against the real
+migration. The tests drop everything in it.
 
-All are listed in `.env.example`.
+Run the evals after every change to a prompt or the knowledge base. To try one email or reply:
 
-| Variable | What it's for |
-| --- | --- |
-| `DATABASE_URL` | SQLite locally, Postgres or Supabase when deployed |
-| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | AI writer and reply classifier |
-| `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM` | Sending follow-ups (Resend or similar) |
-| `OWNER_ALERT_EMAIL` | Where hot-lead alerts go |
-| `BUSINESS_PROFILE_PATH` | Offer, tone and typical client fed to the AI writer |
-| `FOLLOWUP_CADENCE_DAYS` | Days between nudges, e.g. `2,4,7,14` |
-| `DEMO_MODE` | Seeded contacts and the fast-forward button |
+```bash
+uv run python playground/try_followup.py
+uv run python -m playground.try_reply "Sounds good, who is it for?"
+```
 
 ## Project layout
 
 ```
 src/collins_followup/
-  main.py              FastAPI app and routes (entry point)
+  main.py              FastAPI app: API and dashboard (entry point)
+  worker.py            Loop: read replies, then send due follow-ups (entry point)
   config.py            Settings from environment / .env
-  models.py            Contact, Message, Stage, ReplyLabel
+  models.py            Tables, stages, statuses and labels
+  crm.py               All database reads and writes
   importer.py          CSV upload and add-contact form
-  crm.py               Contact, deal and message storage (in memory for now)
-  ai_writer.py         LLM prompt and follow-up drafts
   scheduler.py         Cadence, due follow-ups, demo fast-forward
-  email_sender.py      Sending follow-ups and owner alerts
-  reply_classifier.py  Hot / warm / cold / unsubscribe sorting
-data/
-  sample_contacts.csv            Example import file
-  business_profile.example.json  Example business profile
-docs/
-  links.md             Links and references for the project
-tests/
-  test_basics.py       Health check and CSV import tests
+  ai_writer.py         Writes follow-ups
+  inbox.py             Handles one reply from start to finish
+  guards.py            Skips bounces, auto-replies and bulk mail
+  decide.py            Python's final call on each reply
+  reply_classifier.py  Hot / warm / cold / unsubscribe
+  reply_agent.py       Answers warm replies from the knowledge base
+  knowledge.py         Loads knowledge_base/*.md into the database
+  mailbox.py, gmail.py Demo mailbox and Gmail client
+dashboard/             React dashboard (Vite, shadcn/ui)
+knowledge_base/        What the AI may tell people
+evals/                 Golden replies and the eval runner
+playground/            Try one email without sending it
+supabase/migrations/   Postgres tables
 ```
 
-## Roadmap
-
-From the build plan:
-
-1. **Import:** CSV upload and add-contact form, each contact with a stage (qualified lead, active customer, past customer) and notes. *(started)*
-2. **Database:** contacts, deals, messages and follow-up steps (SQLAlchemy; Supabase or Postgres).
-3. **AI writer:** drafts each follow-up from the contact's stage, notes, last message and the business profile.
-4. **Scheduler:** cron or queue job that sends due follow-ups and skips anyone who replied.
-5. **Channel:** email first (Resend or similar); WhatsApp or SMS sandbox only if time allows.
-6. **Reply classifier:** labels replies hot, warm, cold or unsubscribe, and alerts the owner on hot.
-7. **CRM view:** contact list by stage, a page per contact with details, deal value, history and next follow-up, plus headline numbers (follow-ups sent, reply rate, deals revived).
-8. **Demo mode:** Collins's business profile, seeded contacts shaped like his pipeline, and a fast-forward button so a two-week cadence plays out in two minutes.
-
 **Out of scope for the first demo:** syncing with an outside CRM, billing,
-multi-user accounts, WhatsApp production approval.
+multi-user accounts, WhatsApp or SMS.
 
 ## Links
 

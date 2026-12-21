@@ -1,5 +1,6 @@
 {
-  "business_name": "Collins's business (name to confirm)",
+  "business_name": "Collins's business",
+  "sender_name": "Collins",
   "offer": "We help companies build systems that get more sales.",
   "tone": "Warm, direct, practical. Short sentences. No hype.",
   "typical_client": "Business owners who want a repeatable sales process",

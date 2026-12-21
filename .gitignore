@@ -32,3 +32,14 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+# Gmail OAuth client
+credentials.json
+
+# Dashboard
+node_modules/
+dashboard/dist/
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
